@@ -7,7 +7,9 @@ import requests
 # man ikke bliver blokeret.
 import time
 
+# os: reads environment variables and builds file paths that work on every computer
 import os
+# dotenv: reads the .env file and puts its lines (like STEAM_API_KEY=...) into the environment
 from dotenv import load_dotenv
 
 #STEAM_API_KEY is used to call the informotion of user data from steams API and is a string variable.
@@ -18,13 +20,18 @@ STEAM_API_KEY = os.environ["STEAM_API_KEY"]
 api = "https://api.steampowered.com"
 
 #Requests.get henter data fra api
+# Note: this line (and the friends/games/profile test calls below) runs every time fetch.py is
+# loaded, including when server.py imports it. They were used to test the API at the start of the project.
 response = requests.get(api)
 
 ### Claude Code block der henter api data fra steam
+# Every Steam call in this file goes through get(), so the URL and API key are only built in one place.
+# **params collects any extra named arguments (e.g. steamid="7656...") into a dictionary,
+# which requests turns into the "?steamid=...&key=..." part of the URL.
 def get(interface, method, version, **params):
     #url definerer endpointet til API'et. Interface er hvilken del af steam man arbejder med
     url = f"{api}/{interface}/{method}/{version}/" 
-    params["key"] = STEAM_API_KEY
+    params["key"] = STEAM_API_KEY     # every request must carry our API key
     # response er den "pakke" der indholder alt det hentet api data fra et given api kald
     response = requests.get(url, params=params)
     response.raise_for_status()   # fejl hvis status ikke er 200
@@ -57,10 +64,13 @@ profile = get("ISteamUser", "GetPlayerSummaries", "v2",
 # appid is the unique identifier for the game in steamspy. It is a numeric value that can be used to fetch information about the game.
 def fetch_tags(appid):
     url = "https://steamspy.com/api.php"
+    # "appdetails" = everything SteamSpy knows about one game. timeout=20: give up after 20 seconds
+    # instead of waiting forever if SteamSpy doesn't answer.
     reply = requests.get(url, params={"request": "appdetails", "appid": appid}, timeout=20)
-    reply.raise_for_status()
+    reply.raise_for_status()          # error if SteamSpy answers with an error code
     data = reply.json()
-    return data["tags"] 
+    # We only keep the tags: {"FPS": 90000, "Shooter": 65000, ...} = tag name -> number of player votes
+    return data["tags"]
 
 # The merged and excluded tags now live in tag_rules.py, so they can be edited while the server runs.
 # importlib.reload() reads the file again, so we always get the newest version of the rules.
@@ -68,7 +78,7 @@ import importlib
 import tag_rules
 
 def load_rules():
-    importlib.reload(tag_rules)
+    importlib.reload(tag_rules)       # read tag_rules.py from disk again, in case it was edited
     return tag_rules.merged_tags, tag_rules.excluded_tags
 
 # Cache for tags we have already fetched, so we never fetch the same game twice.
@@ -76,6 +86,8 @@ def load_rules():
 import json
 import os
 
+# __file__ is this file (fetch.py). So the cache is always next to fetch.py, no matter which folder
+# the program is started from.
 CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tag_cache.json")
 
 # Load the cache from the file if it exists, otherwise start with an empty one.
@@ -93,14 +105,16 @@ cache_lock = threading.RLock()
 # Reads tag_cache.json again, but only if the file has changed since we last read it.
 # Needed because the server keeps running while e.g. refresh_games() (another program) adds tags to the file.
 def reload_cache_if_changed():
-    global cache_loaded_time
+    global cache_loaded_time          # "global": we change the variable outside the function, not a local copy
     with cache_lock:
         if not os.path.exists(CACHE_FILE):
             return
-        changed_time = os.path.getmtime(CACHE_FILE)
+        changed_time = os.path.getmtime(CACHE_FILE)   # the time the file was last saved
         if changed_time != cache_loaded_time:
             with open(CACHE_FILE, "r", encoding="utf-8") as f:
                 new_cache = json.load(f)
+            # Empty the SAME dictionary and fill it again (instead of making a new one), so every
+            # part of the program that uses tag_cache sees the new tags.
             tag_cache.clear()
             tag_cache.update(new_cache)
             cache_loaded_time = changed_time
@@ -116,8 +130,8 @@ def save_cache():
     with cache_lock:
         temp_file = CACHE_FILE + ".tmp"
         with open(temp_file, "w", encoding="utf-8") as f:
-            json.dump(tag_cache, f, indent=2)
-        os.replace(temp_file, CACHE_FILE)
+            json.dump(tag_cache, f, indent=2)          # indent=2 makes the file readable for people
+        os.replace(temp_file, CACHE_FILE)              # swap the finished file in, in one step
         cache_loaded_time = os.path.getmtime(CACHE_FILE)   # we wrote it ourselves, no need to read it again
 
 
@@ -139,7 +153,7 @@ LIBRARY_MIN_HOURS = 10
 def ensure_tags(appid):
     key = str(appid)                          # the cache file stores appids as text
     if key in tag_cache:
-        return
+        return                                # already have the tags: no internet needed
     try:
         tags = fetch_tags(appid)              # all tags: {"FPS": 90000, "Shooter": 65000, ...}
     except (requests.exceptions.RequestException, ValueError, KeyError):
@@ -184,7 +198,7 @@ def tag_worker():
     while True:
         appid = tag_queue.get()               # waits here until there is a game in the queue
         ensure_tags(appid)                    # fetch the tags (and wait 1 second)
-        queued_appids.discard(str(appid))
+        queued_appids.discard(str(appid))     # no longer waiting, so tags_waiting() goes down by one
 
 
 # Starts the background thread. daemon=True: the thread stops when the server stops.
@@ -217,6 +231,7 @@ def fetch_player_games(steam_id, count=10):
     most_played = sorted(game_list, key=lambda game: game["playtime_forever"], reverse=True)
 
     # Turn Steam's game info into our own small format
+    # (a "list comprehension": builds a new list with one small dictionary per game)
     all_games = [{
         "appid": game["appid"],
         "name": game["name"],
@@ -224,7 +239,7 @@ def fetch_player_games(steam_id, count=10):
         "hours": round(game["playtime_forever"] / 60, 1),
     } for game in most_played]
 
-    top_games = all_games[:count]
+    top_games = all_games[:count]             # [:count] = the first `count` games (the most played)
     library = [game for game in all_games if game["hours"] >= LIBRARY_MIN_HOURS]
 
     # Tags for every game we will use (top games + library).
@@ -254,8 +269,15 @@ def fetch_top_games(steam_id, count=10):
 # Returns a dictionary: {"RPG": {"hours": 800.5, "count": 3.4, "games": ["Skyrim", "Fallout 4"]}, ...}
 #   hours: hours in the genre (weighted)   count: number of games in the genre (weighted)
 #   games: names of all games that have the genre among their top 5 tags
+# True if the game is a program, not a game (has one of software_tags in tag_rules.py).
+def is_software(game):
+    tags = tag_cache.get(str(game["appid"]), {})
+    return any(tag in tags for tag in getattr(tag_rules, "software_tags", ()))
+
+
 def genres_from_games(games):
     merged_tags, excluded_tags = load_rules()     # newest version of tag_rules.py
+    games = [game for game in games if not is_software(game)]   # skip Soundpad, 3DMark, Blender...
 
     # Empty dictionary where we collect the genres for this player
     genres = {}
@@ -263,6 +285,8 @@ def genres_from_games(games):
     for game in games:
         name = game["name"]
         hours = game["hours"]
+        # The game's tags from the cache. .get(..., {}) gives an empty dictionary if we don't have them
+        # yet (e.g. still waiting in the background queue), so the game is simply skipped for now.
         tags = tag_cache.get(str(game["appid"]), {})
 
         if tags:                                  # if the game has tags (otherwise it is an empty list)
@@ -282,6 +306,8 @@ def genres_from_games(games):
             top5 = []
 
         # Add the game to each of its 5 tags (genres), weighted by the tag's share of the votes
+        # top5_votes = all votes of the 5 tags together. Each tag's weight is its votes divided by this,
+        # so the 5 weights always add up to 1 (one whole game).
         top5_votes = sum(combined[tag] for tag in top5) if top5 else 0
         for tag in top5:
             # this tag's part of the game's 1 point (0 to 1). If there are no votes at all, split equally.
@@ -303,6 +329,8 @@ def fetch_genres(steam_id, count=10):
 # How big a part of a player's library each genre is, counted in games.
 # Example: 10 games in the library, and RPG's (vote weighted) count is 4 -> {"RPG": 0.4, ...}
 def genre_shares(genres, library_size):
+    # Dividing by the library size makes players comparable: a player with 100 games and one with 10
+    # games both get shares between 0 and 1.
     return {tag: genres[tag]["count"] / library_size for tag in genres}
 
 
@@ -320,35 +348,128 @@ def standout_genre(genres, library_size, average_shares):
     shares = genre_shares(genres, library_size)
     strength = tag_rules.STANDOUT_STRENGTH     # set in tag_rules.py (0 = most games wins, 1 = most above average wins)
     top10 = sorted(genres, key=lambda tag: genres[tag]["hours"], reverse=True)[:10]
+    # max(..., key=...) gives back the genre with the highest "standout" number, not the number itself.
+    # lambda tag: ... is a tiny one-line function that works out that number for one genre.
     return max(top10, key=lambda tag: shares[tag] - strength * average_shares.get(tag, 0))
 
 
 # Compares the genres of two players and prints the result.
 def compare(name1, genres1, name2, genres2):
-    # Total hours for each player (used to calculate percentages)
-    total1 = sum(g["hours"] for g in genres1.values())
-    total2 = sum(g["hours"] for g in genres2.values())
-
     # Genres that both players have (set & set = what they have in common)
     shared = set(genres1) & set(genres2)
 
     # Show the shared genres, sorted by how much both players play them (the smaller of the two hour counts)
     print("\nShared genres (sorted by how much both players play):")
+    # :<25 = left-aligned in 25 characters, :>12 = right-aligned in 12, so the columns line up as a table
     print(f"{'Genre':<25}{name1:>12}{name2:>12}")
     for tag in sorted(shared, key=lambda t: min(genres1[t]["hours"], genres2[t]["hours"]), reverse=True):
         print(f"{tag:<25}{genres1[tag]['hours']:>11.1f}t{genres2[tag]['hours']:>11.1f}t")
 
-    # Similarity score: for each shared genre we take the smaller share of the player's playtime.
-    # If both players spread their time identically the score is 100 %. No shared genres gives 0 %.
-    similarity = sum(min(genres1[t]["hours"] / total1, genres2[t]["hours"] / total2) for t in shared)
+    similarity = match_score(genres1, genres2)
     print(f"\nSimilarity between {name1} and {name2}: {round(similarity * 100)} %")
     return similarity          # give the score back so it can be used elsewhere
+
+
+# Similarity score (0 to 1): for each shared genre we take the smaller share of the player's playtime.
+# If both players spread their time identically the score is 1 (100 %). No shared genres gives 0.
+# Used by compare() above and by the matchmaker in p5 (through match_players below).
+def match_score(genres1, genres2):
+    return sum(genre_overlaps(genres1, genres2).values())
+
+
+# The parts the similarity score is made of: one number per shared genre, the smaller of the
+# two players' shares of playtime in it. Adding them all up gives the score (see match_score).
+# Example: {"Shooter": 0.30, "RPG": 0.20} -> score 0.5 (50 %), and Shooter adds the most to it.
+def genre_overlaps(genres1, genres2):
+    # Each player's total (weighted) hours over all genres. Dividing by it turns hours into shares (0 to 1),
+    # so someone who plays 5,000 hours and someone who plays 500 can still be a perfect match.
+    total1 = sum(g["hours"] for g in genres1.values())
+    total2 = sum(g["hours"] for g in genres2.values())
+    if total1 == 0 or total2 == 0:      # a player with no hours can't match anybody (and we can't divide by 0)
+        return {}
+    shared = set(genres1) & set(genres2)
+    # min(): the time they REALLY share in a genre is limited by whoever plays it least.
+    # (Genres only one of them plays aren't in `shared`, so they add nothing.)
+    return {t: min(genres1[t]["hours"] / total1, genres2[t]["hours"] / total2) for t in shared}
+
+
+# Finds a player in the network by user name (capital letters don't matter) or by Steam ID.
+# Returns the player (a dictionary from network.json), or None if nobody has that name.
+def find_player(network, name_or_id):
+    wanted = name_or_id.strip().lower()     # strip() removes spaces at the ends, lower() ignores capitals
+    for node in network["nodes"]:
+        if node["id"] == wanted or node["name"].lower() == wanted:
+            return node
+    return None
+
+
+# The matchmaker: the match score between two players in the network, looked up by user name.
+# It uses the same score as compare() above (match_score), nothing else.
+# Returns a dictionary for p5, e.g. {"name1": "orb", "name2": "jace", "score": 51, "shared": ["Shooter", "RPG"]}
+# or {"error": "..."} if something is wrong.
+#   shared: the 3 genres that add the most to the score, biggest first (p5 colours the meter by the first)
+def match_players(name1, name2):
+    network = load_network()
+    player1 = find_player(network, name1)
+    player2 = find_player(network, name2)
+    if player1 is None:
+        return {"error": f"Nobody called '{name1}' in the network"}
+    if player2 is None:
+        return {"error": f"Nobody called '{name2}' in the network"}
+
+    # The players' genres, from their library (same as when we colour them in the network)
+    # .get("library", .get("games", [])): use the library, or the top 10 games for players saved
+    # before we had libraries, or an empty list if neither is there.
+    with cache_lock:   # don't let the background tag fetcher change the cache while we read it
+        reload_cache_if_changed()
+        genres1 = genres_from_games(player1.get("library", player1.get("games", [])))
+        genres2 = genres_from_games(player2.get("library", player2.get("games", [])))
+
+    if not genres1 or not genres2:
+        return {"error": "One of you hides your playtime on Steam, so we can't compare"}
+
+    # The parts of the score, sorted so the genre that adds the most to it comes first
+    overlaps = genre_overlaps(genres1, genres2)
+    top_shared = sorted(overlaps, key=overlaps.get, reverse=True)[:3]   # sort genres by their part, biggest first, keep 3
+
+    # The score is 0 to 1 in Python; * 100 and round() turn it into a whole percentage for the meter
+    return {"name1": player1["name"], "name2": player2["name"],
+            "score": round(match_score(genres1, genres2) * 100), "shared": top_shared}
+
+
+# The dream duo: compares ONE player to everybody else in the network with match_score,
+# and returns the name of the player with the highest score (or None if nobody can be compared).
+# p5 uses it when you only type your own user name and leave the partner field empty.
+def find_dream_duo(name):
+    network = load_network()
+    player = find_player(network, name)
+    if player is None:
+        return None
+
+    with cache_lock:   # don't let the background tag fetcher change the cache while we read it
+        reload_cache_if_changed()
+        my_genres = genres_from_games(player.get("library", player.get("games", [])))
+
+        # "Keep the best so far": start below any real score (-1), so the first player always becomes the best
+        best_name = None
+        best_score = -1
+        for other in network["nodes"]:
+            if other["id"] == player["id"]:
+                continue                     # don't compare the player to themselves
+            other_genres = genres_from_games(other.get("library", other.get("games", [])))
+            if not other_genres:
+                continue                     # hidden playtime: nothing to compare
+            score = match_score(my_genres, other_genres)
+            if score > best_score:           # better than the best so far? Then this is the new best
+                best_score = score
+                best_name = other["name"]
+    return best_name
 
 
 # Looks up a player's profile name (personaname), so we can show playername instead of a long number.
 def get_name(steam_id):
     profile = get("ISteamUser", "GetPlayerSummaries", "v2", steamids=steam_id)
-    players = profile["response"]["players"]
+    players = profile["response"]["players"]    # a list, because the API can look up many players at once
     if not players:                 # deleted or banned account: Steam returns no player
         return steam_id
     return players[0]["personaname"]
@@ -362,6 +483,7 @@ def get_friend_ids(steam_id):
     except requests.exceptions.HTTPError:
         print("Friend list is private for", steam_id)
         return set()
+    # A set (not a list): fast to check "is this ID a friend?", and an ID can't be in it twice
     return {friend["steamid"] for friend in data["friendslist"]["friends"]}
 
 
@@ -400,6 +522,7 @@ def save_network(network):
 # Adds a friendship line between a and b, unless it is already there (A-B and B-A count as the same).
 def add_edge(network, a, b):
     for edge in network["edges"]:
+        # Comparing two sets ignores the order, so {A, B} == {B, A}
         if {edge["source"], edge["target"]} == {a, b}:
             return
     network["edges"].append({"source": a, "target": b})
@@ -448,7 +571,9 @@ def scan(steam_id):
         print("Cannot scan", steam_id, "(private profile?)")
         return network
 
+    # sorted() gives the same order every time (a set has no fixed order), then we keep at most MAX_FRIENDS
     friend_ids = sorted(get_friend_ids(steam_id))[:MAX_FRIENDS]
+    # enumerate(..., start=1) counts along (1, 2, 3...), so we can print "Friend 3/40"
     for number, friend_id in enumerate(friend_ids, start=1):
         print(f"Friend {number}/{len(friend_ids)}: {friend_id}")
         if add_player(network, friend_id):
@@ -493,13 +618,14 @@ def calculate_genres():
     for node in network["nodes"]:
         games = node["library"] if "library" in node else node.get("games", [])
         node["_genres"] = genres_from_games(games)
-        node["_size"] = len(games)
+        node["_size"] = len([game for game in games if not is_software(game)])   # programs don't count
 
     # 2) The network's average share per genre. Players without a genre count as 0 for it.
     players_with_data = [node for node in network["nodes"] if node["_genres"]]
     average_shares = {}
     for node in players_with_data:
         for tag, share in genre_shares(node["_genres"], node["_size"]).items():
+            # Adding share / number of players for everyone is the same as the average (sum / count)
             average_shares[tag] = average_shares.get(tag, 0) + share / len(players_with_data)
 
     # 3) Each player's colour: the genre where they are furthest above average
@@ -520,8 +646,9 @@ def refresh_games(only_missing=False):
     network = load_network()
     for number, node in enumerate(network["nodes"], start=1):
         library = node.get("library")
+        # all(...) is True only if EVERY game in the library has at least LIBRARY_MIN_HOURS hours
         if only_missing and library and all(game["hours"] >= LIBRARY_MIN_HOURS for game in library):
-            continue
+            continue                # this player is already up to date: skip to the next one
         player_games = fetch_player_games(node["id"])
         if player_games:            # if the profile became private, keep the games we have
             node["games"] = player_games["games"]

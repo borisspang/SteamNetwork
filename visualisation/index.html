@@ -3,12 +3,20 @@
 <head>
   <meta charset="utf-8">
   <title>Steam Network</title>
+  <!-- The fonts of the matchmaker design, from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@1,500;1,800&family=Instrument+Sans:ital,wght@1,600&family=Island+Moments&display=swap">
   <link rel="stylesheet" href="style.css">
   <!-- p5.js library, loaded from the internet (fixed version, so it never changes under us) -->
   <script src="https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js"></script>
 </head>
 <body>
   <!-- p5 creates the canvas itself and puts it here -->
+  <!-- Both files share the same variables and functions (e.g. nodes, GENRE_COLORS, mode).
+       p5 only starts preload()/setup() once the whole page has loaded, so both are ready by then. -->
   <script src="sketch.js"></script>
+  <!-- The matchmaker screen and the Network / Matchmaker toggle -->
+  <script src="matchmaker.js"></script>
 </body>
 </html>

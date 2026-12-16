@@ -5,6 +5,63 @@ html, body {
   overflow: hidden;
 }
 
+/* Without this the canvas sits on a text line and gets a few pixels of empty space under it (and a scrollbar) */
 canvas {
   display: block;
+}
+
+/* ---------- Network / Matchmaker toggle (top of the screen) ---------- */
+/* The box with both buttons: in the middle at the top, on top of the canvas */
+.toggle-box {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);   /* move back by half its own width, so its middle is in the middle */
+  display: flex;                 /* the two buttons side by side */
+}
+.toggle {
+  padding: 8px 18px;
+  border: 2px solid #137cad;
+  background: #0b1b33;
+  color: #ffffff;
+  font-family: "Inter", sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+}
+/* The button of the mode we are in looks "pressed in" */
+.toggle.selected {
+  background: #137cad;
+}
+
+/* ---------- Matchmaker: the two text fields (from Figma) ---------- */
+/* Position, size and font size are set in matchmaker.js, because they scale with the window */
+.love-input {
+  box-sizing: border-box;          /* the border is part of the size, like in Figma */
+  padding: 0 14px;
+  border: 3.465px solid #0b1b33;
+  border-radius: 5.775px;
+  /* Pink-grey at the top to light grey at the bottom */
+  background: linear-gradient(179.25deg, rgb(125, 83, 83) -103.41%, rgb(217, 217, 217) 96.965%);
+  color: #0b1b33;
+  font-family: "Inter", sans-serif;
+  font-style: italic;
+  font-weight: 500;
+  outline: none;                   /* no blue browser outline when you click in it */
+}
+
+/* ---------- Matchmaker: the "get steamy" button (from Figma) ---------- */
+.love-button {
+  border: none;
+  border-radius: 2.888px;
+  background: linear-gradient(90deg, #50c82f 0%, #19b14e 98.148%);
+  color: #ffffff;
+  font-family: "Inter", sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  cursor: pointer;
+}
+.love-button:hover {
+  filter: brightness(1.1);         /* a little lighter when the mouse is over it */
 }
