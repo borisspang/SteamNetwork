@@ -4,7 +4,7 @@ rem It sets up Python the first time, starts server.py, and server.py opens the 
 rem If Python isn't installed, it offers to install it (for your user only, no admin rights needed).
 rem Close this window (or press Ctrl+C) to stop the server.
 
-rem Work from the project folder (the folder above "Launcher for window"), wherever it was double-clicked from
+rem Work from the project folder (the folder above "Launcher for windows"), wherever it was double-clicked from
 cd /d "%~dp0.."
 
 rem The Steam API key lives in .env (never in git). Without it everything works except scanning new players.

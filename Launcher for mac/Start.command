@@ -20,8 +20,14 @@ if [ ! -f .env ]; then
   echo "To scan, copy .env.example to .env and put your Steam API key in it (https://steamcommunity.com/dev/apikey)."
 fi
 
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "Python 3 is not installed. Get it from https://www.python.org/downloads/"
+# Is Python 3 really installed? Every Mac has a "python3" placeholder: if Python is missing, running it
+# makes macOS open its own window to install the Command Line Developer Tools (which include Python).
+# Only needed the first time, before .venv exists.
+if [ ! -x .venv/bin/python ] && ! python3 -c "import sys" >/dev/null 2>&1; then
+  echo "Python 3 is not installed yet."
+  echo "If macOS opened a window to install the \"Command Line Developer Tools\", click Install,"
+  echo "wait until it has finished, and then double-click Start.command again."
+  echo "(No window? Install Python from https://www.python.org/downloads/ instead.)"
   read -r -p "Press Enter to close..."
   exit 1
 fi
