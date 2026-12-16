@@ -15,14 +15,13 @@ from dotenv import load_dotenv
 #STEAM_API_KEY is used to call the informotion of user data from steams API and is a string variable.
 # It is loaded from the .env file (see .env.example) so the key is never committed to git.
 load_dotenv()
-STEAM_API_KEY = os.environ["STEAM_API_KEY"]
+# .get(..., "") instead of [...]: if there is no key, the program still starts. Viewing the network and
+# the matchmaker only use files we already have (network.json, tag_cache.json) and SteamSpy (no key needed).
+# Only scanning new players needs Steam, so server.py turns scanning off when the key is missing.
+STEAM_API_KEY = os.environ.get("STEAM_API_KEY", "")
 #Steam official API endpoint
 api = "https://api.steampowered.com"
 
-#Requests.get henter data fra api
-# Note: this line (and the friends/games/profile test calls below) runs every time fetch.py is
-# loaded, including when server.py imports it. They were used to test the API at the start of the project.
-response = requests.get(api)
 
 ### Claude Code block der henter api data fra steam
 # Every Steam call in this file goes through get(), so the URL and API key are only built in one place.
@@ -37,26 +36,35 @@ def get(interface, method, version, **params):
     response.raise_for_status()   # fejl hvis status ikke er 200
     return response.json()        # svaret som Python-dict
 
-#  Venneliste for en bruger
-#   GetFriendlist is -> method <- from URL which fetches the friendlist from the user.
-#   steamid is the unique identifier for the user whose friend list is being fetched. Has to be the numeric steamid of the user.
-#   Friends_since 
-# {'friendslist': {'friends': 
-# [{'steamid': '76561197964327488', 
-# 'relationship': 'friend', 
-# 'friend_since': 1728676250} -> unix timestamp format <- shows the senconds they have been friends with the user in seconds.
+# ---- API examples from the start of the project ----
+# These calls used to run every time fetch.py was loaded (also when server.py starts), so the program
+# couldn't even start without a working Steam API key. Now they only run when you ask for them:
+#   .venv/bin/python -c "import fetch; print(fetch.api_examples()['profile'])"
+def api_examples():
+    #Requests.get henter data fra api
+    response = requests.get(api)
 
-friends = get("ISteamUser", "GetFriendList", "v1",
-              steamid="76561198085894149", relationship="friend")
+    #  Venneliste for en bruger
+    #   GetFriendlist is -> method <- from URL which fetches the friendlist from the user.
+    #   steamid is the unique identifier for the user whose friend list is being fetched. Has to be the numeric steamid of the user.
+    #   Friends_since 
+    # {'friendslist': {'friends': 
+    # [{'steamid': '76561197964327488', 
+    # 'relationship': 'friend', 
+    # 'friend_since': 1728676250} -> unix timestamp format <- shows the senconds they have been friends with the user in seconds.
 
-# Spillebibliotek for en bruger. GetOwnedGames er spil man ejer, og include_appinfo=1 betyder at vi også får spillets navn med. include_played_free_games=1 betyder at vi også får gratis spil med (fx Smite).
-games = get("IPlayerService", "GetOwnedGames", "v1",
-            steamid="76561198085894149", include_appinfo=1,
-            include_played_free_games=1)   # tag også gratis spil (fx Smite) med
+    friends = get("ISteamUser", "GetFriendList", "v1",
+                  steamid="76561198085894149", relationship="friend")
 
-# Profiloplysninger (navn, avatar osv.)
-profile = get("ISteamUser", "GetPlayerSummaries", "v2",
-              steamids="76561198085894149")
+    # Spillebibliotek for en bruger. GetOwnedGames er spil man ejer, og include_appinfo=1 betyder at vi også får spillets navn med. include_played_free_games=1 betyder at vi også får gratis spil med (fx Smite).
+    games = get("IPlayerService", "GetOwnedGames", "v1",
+                steamid="76561198085894149", include_appinfo=1,
+                include_played_free_games=1)   # tag også gratis spil (fx Smite) med
+
+    # Profiloplysninger (navn, avatar osv.)
+    profile = get("ISteamUser", "GetPlayerSummaries", "v2",
+                  steamids="76561198085894149")
+    return {"response": response, "friends": friends, "games": games, "profile": profile}
 
 
 # Claude code skrevet funktion til at hente appid fra steamspy

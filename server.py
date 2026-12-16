@@ -9,11 +9,15 @@
 
 import os
 import re
+import threading    # used to open the browser a moment after the server starts
+import webbrowser   # opens a page in the user's default browser
 from flask import Flask, jsonify, redirect, request, send_from_directory
 
 import fetch   # our own fetch.py: scan(), load_network() etc.
 
 ROOT = os.path.dirname(os.path.abspath(__file__))   # the project folder (where server.py is)
+PORT = 8080
+URL = f"http://localhost:{PORT}/visualisation/"     # the address of the sketch
 # static_folder=None turns off Flask's automatic file serving, so we decide exactly which files can be opened
 app = Flask(__name__, static_folder=None)
 
@@ -51,6 +55,11 @@ def scan():
     # request.args = the part of the URL after "?". "" is used if steamid is missing.
     steam_id = request.args.get("steamid", "").strip()
 
+    # Scanning asks Steam for friend lists and games, and Steam needs an API key. Without one we say so,
+    # instead of crashing. (The network and the matchmaker still work: they use the saved files.)
+    if not fetch.STEAM_API_KEY:
+        return jsonify(error="Scanning needs a Steam API key: put one in .env (see .env.example)"), 400
+
     # A numeric Steam ID is always 17 digits. Check it, so we don't send nonsense to Steam.
     if not re.fullmatch(r"\d{17}", steam_id):
         return jsonify(error="A Steam ID must be 17 digits"), 400   # 400 = "bad request": the input was wrong
@@ -83,6 +92,10 @@ def match():
 if __name__ == "__main__":
     # Fetch game tags in the background, so scans don't wait 1 second per new game
     fetch.start_tag_worker()
+    # Open the sketch in a new browser tab. We wait 1 second first (Timer), so the server
+    # below has started and can answer when the browser asks for the page.
+    threading.Timer(1, lambda: webbrowser.open_new_tab(URL)).start()
+    print("The sketch is at", URL, "- close this window (or press Ctrl+C) to stop the server")
     # threaded=True: the server can send network.json to p5 WHILE a scan is running,
     # so the sketch can show the network growing.
-    app.run(port=8080, threaded=True)
+    app.run(port=PORT, threaded=True)
