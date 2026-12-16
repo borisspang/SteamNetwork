@@ -43,9 +43,30 @@ The launcher starts the server and opens the sketch in a **new browser tab** (ht
 - **Windows:** if Python 3 isn't installed, the launcher asks *"Install Python 3.13 now?"*. Press **Y** and it installs Python for your user only (no admin rights needed), using **winget** (built into Windows 10/11), or the official installer from python.org if winget isn't available.
 - **Mac:** if Python 3 isn't installed, macOS opens its own window to install the **Command Line Developer Tools**, which include Python. Click **Install**, wait until it's finished, then double-click `Start.command` again.
 
-### Mac: "cannot be opened because it is from an unidentified developer"
+### Mac: "Start.command" can't be opened / "unidentified developer"
 
-macOS can block files downloaded from the internet the first time. **Right-click** `Start.command` → **Open** → **Open**. You only need to do this once.
+If you downloaded the project as a ZIP, macOS marks every file as "downloaded from the internet" and blocks `Start.command`, because it isn't signed by an Apple-registered developer. Use **one** of these fixes. You only need to do it once.
+
+**A. Clone with git instead of downloading the ZIP.** Files from `git clone` aren't marked, so there's no warning:
+
+```
+git clone https://github.com/borisspang/SteamNetwork.git
+```
+
+**B. Allow it in System Settings** (macOS 15 Sequoia and newer):
+1. Double-click `Start.command` and close the warning.
+2. Open **System Settings → Privacy & Security** and scroll down.
+3. Click **Open Anyway** next to "Start.command was blocked", enter your password, then click **Open**.
+
+On macOS 14 and older you can instead **right-click** `Start.command` → **Open** → **Open**. (This shortcut no longer works on macOS 15 and newer.)
+
+**C. Remove the mark with Terminal.** Open Terminal in the main project folder and run:
+
+```
+xattr -dr com.apple.quarantine .
+```
+
+Double-clicking works after that. Or skip double-clicking and start it from Terminal with `bash "Launcher for mac/Start.command"`.
 
 ## Stop the program
 
