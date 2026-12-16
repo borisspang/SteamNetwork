@@ -1,0 +1,2 @@
+# Windows batch files need Windows line endings (CRLF), or goto/call :label can break
+*.bat text eol=crlf
