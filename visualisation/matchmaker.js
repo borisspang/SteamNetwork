@@ -287,10 +287,13 @@ function drawTexts() {
        "OR find your new secret dream duo partner. Add your username in the first bar, " +
        "leaving the other empty to reveal your perfect partner.",
        60.06, 259.9, 1149.305);
+  // The first paragraph wraps onto 5 lines of 41.6 pixels, so it ends at about y = 468. The second
+  // paragraph starts at 480, just below it, and its 2 lines end at about 573, above the input box (613).
+  // p5 can't tell us where wrapped text ends, so if you lengthen the first paragraph, move this one down too.
   textLeading(34.652 * 1.48);    // the last paragraph has wider line spacing in Figma
   text("Usernames will be carefully analyzed in our special network.\n" +
        "Let the calculator work its magic!",
-       60.06, 458, 1149.305);
+       60.06, 480, 1149.305);
 }
 
 // The blue box with the two labels, and the result line under it.
