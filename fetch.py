@@ -314,6 +314,13 @@ def player_library(player):
 # VOTE WEIGHTING: each game is worth 1 point, split over its top 5 tags by their share of the votes.
 # A shooter with Shooter 900 votes and Military 100 gives Shooter 0.9 and Military 0.1, so a weak
 # side tag can't count as much as the game's real genre. The game's hours are split the same way.
+#
+# MERGING KEEPS THE STRONGEST SYNONYM: when several tags merge into one genre ("FPS", "Shooter",
+# "Hero Shooter" -> "Shooter"), the genre gets the votes of its strongest tag, not the sum.
+# Why: the same players vote for every synonym, so adding them up counted one opinion several times.
+# That gave genres with many synonyms (Shooter, RPG) extra weight in every game, taken from genres
+# that are a single tag (Horror, Racing). With the sum, 45 of 145 players were coloured Shooter;
+# with the strongest synonym it is 38, and genres like Racing and Strategy show up more.
 
 # Re-reads tag_rules.py every time, so you can edit the rules while the server runs and just refresh the page.
 def load_rules():
@@ -341,7 +348,8 @@ def game_genre_weights(game, merged_tags, excluded_tags):
     combined = {}
     for tag, votes in tags.items():
         new_name = merged_tags.get(tag, tag)
-        combined[new_name] = combined.get(new_name, 0) + votes   # merged tags pool their votes
+        # max, not +: a synonym is the same opinion again, so only the strongest one counts (see above)
+        combined[new_name] = max(combined.get(new_name, 0), votes)
     # Exclude AGAIN after merging: "FPS" becomes "Shooter", so an excluded "Shooter" would sneak back in
     combined = {tag: votes for tag, votes in combined.items() if tag not in excluded_tags}
 

@@ -26,7 +26,9 @@ STANDOUT_STRENGTH = 0.75
 # 2) MERGED TAGS
 # ======================================================================
 # SteamSpy has many tags for (almost) the same genre. Left separate, they split a player's hours,
-# so neither would look important. Merged, their votes are added together.
+# so neither would look important. Merged, the genre gets the votes of its strongest tag, not the sum:
+# the same players vote for every synonym, so adding them up would count one opinion several times
+# and give genres with many synonyms (Shooter, RPG) extra weight (see section 7 of fetch.py).
 # Key = the tag SteamSpy gives, value = the genre we use instead.
 merged_tags = {
     "Turn-Based Combat": "Turn-Based", "Turn-Based Strategy": "Turn-Based",
@@ -39,7 +41,8 @@ merged_tags = {
     "Online Co-Op": "Co-op", "Local Co-Op": "Co-op",
     # Sub-genres that gave a few players a rare colour of their own, while they are really:
     "Battle Royale": "Shooter",   # PUBG, Apex etc. are shooters
-    "Zombies": "Survival"         # the zombie games here are almost all survival games (Infestation, L4D2)
+    "Zombies": "Survival",        # the zombie games here are almost all survival games (Infestation, L4D2)
+    "Psychological Horror": "Horror"   # a kind of horror; on its own it gave one player a colourless genre
 }
 
 
@@ -67,5 +70,8 @@ excluded_tags = {
     "Action", "MMO", "Software", "Utilities", "Indie", "Pixel Graphics",
     "Open World", "Competitive", "Football (Soccer)",
     "Funny", "Difficult", "Physics", "Gore", "Realistic", "Casual",   # mood / difficulty
+    # Features, not genres. They only reached players' top genres once merged genres stopped adding
+    # their synonyms' votes: then FIFA/Fall Guys made a player "Family Friendly", The Sims "Character Customization".
+    "Family Friendly", "Character Customization",
     "Local Multiplayer", "Story Rich", "PvP", "PvE", "e-sports"
 }
