@@ -66,7 +66,21 @@ On macOS 14 and older you can instead **right-click** `Start.command` → **Open
 xattr -dr com.apple.quarantine .
 ```
 
-Double-clicking works after that. Or skip double-clicking and start it from Terminal with `bash "Launcher for mac/Start.command"`.
+Double-clicking works after that.
+
+**D. Start it with `bash` if the mark can't be removed.** If none of the fixes above work (for example, `xattr` gives an error or you aren't allowed to change the settings), let Terminal run the launcher instead of double-clicking it. `bash` reads the file as a list of commands instead of opening it as an app, so macOS doesn't block it. Open Terminal and run:
+
+```
+bash "filepath"
+```
+
+Replace `filepath` with the path to `Start.command`. The easiest way to get it: type `bash ` (with a space), then drag `Start.command` from Finder into the Terminal window, and press Enter. If Terminal is already open in the main project folder, this works too:
+
+```
+bash "Launcher for mac/Start.command"
+```
+
+Keep the quotes: the folder name has spaces in it, and without quotes Terminal would read it as three separate words. You need to start it this way every time, because the file stays marked.
 
 ## Stop the program
 
