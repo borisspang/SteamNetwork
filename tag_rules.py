@@ -1,18 +1,33 @@
-# Rules for turning SteamSpy tags into genres.
+# tag_rules.py - the rules for turning SteamSpy tags into genres.
 #
-# You can edit this file while server.py is running: the server reads it again every time
-# p5 loads the network. So: edit, save, refresh the page (or press R in the sketch). No restart needed.
+# Why a separate file: these rules are tuned by looking at the result, again and again. The server
+# re-reads this file every time p5 loads the network, so you can edit it while server.py runs:
+# save, refresh the page (or press R in the sketch), and the colours change. No restart needed.
+#
+# Sections, one job each:
+#   1) STANDOUT STRENGTH - how a player's colour genre is picked
+#   2) MERGED TAGS       - tags that mean the same genre
+#   3) SOFTWARE TAGS     - "games" that are really programs
+#   4) EXCLUDED TAGS     - tags that aren't genres
 
-# How much a genre is "punished" for being common in the whole network (0 to 1).
-# A player's colour is the genre with the highest:  their share of games - STANDOUT_STRENGTH x network average share
-#   0    = the genre they have the most games in wins (big genres like Shooter win for almost everyone)
-#   1    = the genre they have the most MORE than average wins (common genres rarely win, many small genres)
-#   0.75 = in between: a real shooter fan is still a shooter, but rare genres also get a chance
-STANDOUT_STRENGTH = 0.75   # used by standout_genre() in fetch.py
 
-# Tags der betyder (næsten) det samme slås sammen til ét tag.
-# Nøglen er tagget, vi finder hos SteamSpy, og værdien er det tag, vi vil bruge i stedet.
-# Eksempel: "Turn-Based Combat" og "Turn-Based Strategy" bliver begge til "Turn-Based".
+# ======================================================================
+# 1) STANDOUT STRENGTH
+# ======================================================================
+# A player's colour is the genre with the highest:  their share of games - STANDOUT_STRENGTH x network average.
+# Why: almost everybody plays shooters, so colouring by "most played" made nearly every dot a shooter.
+#   0    = the genre they have the most games in wins (Shooter wins for almost everyone)
+#   1    = the genre they have the most MORE than average wins (common genres rarely win)
+#   0.75 = in between: a real shooter fan is still a shooter, but rarer tastes also show up
+STANDOUT_STRENGTH = 0.75
+
+
+# ======================================================================
+# 2) MERGED TAGS
+# ======================================================================
+# SteamSpy has many tags for (almost) the same genre. Left separate, they split a player's hours,
+# so neither would look important. Merged, their votes are added together.
+# Key = the tag SteamSpy gives, value = the genre we use instead.
 merged_tags = {
     "Turn-Based Combat": "Turn-Based", "Turn-Based Strategy": "Turn-Based",
     "Adventure": "RPG", "Tactical RPG": "RPG", "Action RPG": "RPG", "CRPG": "RPG", "JRPG": "RPG",
@@ -22,27 +37,35 @@ merged_tags = {
     "Hero Shooter": "Shooter", "Looter Shooter": "Shooter",
     "Space": "Sci-fi", "Automobile Sim": "Simulation", "Life Sim": "Simulation",
     "Online Co-Op": "Co-op", "Local Co-Op": "Co-op",
-    # Sub-genres/themes that made a few players stand out with a rare colour:
+    # Sub-genres that gave a few players a rare colour of their own, while they are really:
     "Battle Royale": "Shooter",   # PUBG, Apex etc. are shooters
-    "Zombies": "Survival"         # zombie games here are almost all survival games (Infestation, Just Survive, L4D2)
+    "Zombies": "Survival"         # the zombie games here are almost all survival games (Infestation, L4D2)
 }
 
-# Tags vi ekskluderer, fordi de beskriver HVORDAN man spiller (perspektiv, spiltilstand, pris osv.)
-# og ikke hvad spillet handler om. Tilføj eller fjern tags her, efterhånden som I ser dem i outputtet.
-# Excluded tags are removed both before AND after merging, so excluding "Shooter" also removes "FPS" etc.
-# Programs that aren't games (Soundpad, 3DMark, Blender, Aseprite...). A game with ANY of these tags
-# is skipped completely: it gives no genres and doesn't count in the library size.
-# (Just excluding the tag isn't enough: Soundpad would still add "Music", "Cold War", "Dating Sim"...)
-software_tags = {"Software", "Utilities", "Audio Production"}   # not "Benchmark": real games like DiRT 3 have it
 
+# ======================================================================
+# 3) SOFTWARE TAGS
+# ======================================================================
+# Programs on Steam (Soundpad, 3DMark, Blender, Aseprite...) say nothing about taste in games.
+# A game with ANY of these tags is skipped completely: no genres, and it doesn't count in the library size.
+# Excluding the tag alone isn't enough: Soundpad would still bring "Music", "Dating Sim" etc. with it.
+# Not "Benchmark": real games like DiRT 3 have that tag too.
+software_tags = {"Software", "Utilities", "Audio Production"}
+
+
+# ======================================================================
+# 4) EXCLUDED TAGS
+# ======================================================================
+# Tags that describe HOW a game is played (camera, mode, price, mood) and not what kind of game it is.
+# If we kept them, "Singleplayer" would be everybody's top genre. Add tags here as you spot them.
+# They are removed both before AND after merging, so excluding "Shooter" also removes "FPS".
 excluded_tags = {
-    "Free to Play", "Early Access", "Great Soundtrack", "Moddable",   # pris/status/ekstra
-    "Third Person", "First-Person", "Isometric", "2D", "3D",          # kameraperspektiv
-    "Singleplayer", "Multiplayer", "Co-op",                           # spiltilstand (Online/Local Co-Op merges into Co-op)
+    "Free to Play", "Early Access", "Great Soundtrack", "Moddable",   # price / status / extras
+    "Third Person", "First-Person", "Isometric", "2D", "3D",          # camera
+    "Singleplayer", "Multiplayer", "Co-op",                           # game mode (Online/Local Co-Op merge into Co-op)
     "Team-Based", "Massively Multiplayer",
     "Action", "MMO", "Software", "Utilities", "Indie", "Pixel Graphics",
     "Open World", "Competitive", "Football (Soccer)",
-    # Beskriver hvordan spillet ER (stemning, sværhedsgrad), ikke genren:
-    "Funny", "Difficult", "Physics", "Gore", "Realistic", "Casual",
+    "Funny", "Difficult", "Physics", "Gore", "Realistic", "Casual",   # mood / difficulty
     "Local Multiplayer", "Story Rich", "PvP", "PvE", "e-sports"
 }

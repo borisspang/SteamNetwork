@@ -1,84 +1,103 @@
-# A small local web server, so the p5 sketch can ask Python to scan a Steam player.
+# server.py - a small local web server between the p5 sketch and fetch.py.
 #
-# Why do we need it? p5 runs in the browser, and the browser can't call the Steam API
-# (the API key would be visible, and Steam blocks requests from web pages).
-# So p5 asks THIS server, and the server uses the functions in fetch.py.
+# Why it exists: p5 runs in the browser, and the browser can't call the Steam API (the API key
+# would be visible to anyone, and Steam blocks requests from web pages). So p5 asks THIS server,
+# and the server does the work with the functions in fetch.py.
 #
-# Start it from the project folder with:   .venv/bin/python server.py
-# Then open:                              http://localhost:8080/visualisation/
+# Sections, one job each:
+#   1) SETUP   - the Flask app and the address it runs on
+#   2) FILES   - which files the browser may open
+#   3) DATA    - the network and match answers p5 asks for
+#   4) START   - starting the server and opening the browser
+#
+# Start it from the project folder with:  .venv/bin/python server.py
+# (the launchers in "Launcher for mac" / "Launcher for windows" do this for you)
 
 import os
 import re
-import threading    # used to open the browser a moment after the server starts
-import webbrowser   # opens a page in the user's default browser
+import threading
+import webbrowser
 from flask import Flask, jsonify, redirect, request, send_from_directory
 
-import fetch   # our own fetch.py: scan(), load_network() etc.
+import fetch
 
-ROOT = os.path.dirname(os.path.abspath(__file__))   # the project folder (where server.py is)
+
+# ======================================================================
+# 1) SETUP
+# ======================================================================
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = 8080
-URL = f"http://localhost:{PORT}/visualisation/"     # the address of the sketch
-# static_folder=None turns off Flask's automatic file serving, so we decide exactly which files can be opened
+URL = f"http://localhost:{PORT}/visualisation/"
+
+# static_folder=None turns off Flask's automatic file serving. Otherwise any file in the project
+# could be opened from the browser, including .env with the API key. Section 2 decides instead.
 app = Flask(__name__, static_folder=None)
 
 
-# http://localhost:8080/ -> send the browser on to the visualisation
-# @app.route(...) tells Flask: when the browser asks for this address, run the function below it
+# ======================================================================
+# 2) FILES - what the browser may open
+# ======================================================================
+# Only the visualisation folder is served, so private files (.env, network.json as a raw file,
+# tag_cache.json) can never be downloaded through the browser.
+# @app.route(...) means: when the browser asks for this address, run the function below.
+
+# http://localhost:8080/ has nothing on it, so send people on to the sketch instead of an error page
 @app.route("/")
 def home():
     return redirect("/visualisation/")
 
 
-# The p5 files (index.html, sketch.js, style.css).
-# We only serve files from the visualisation folder and network.json, so files
-# like .env (with the API key) can never be opened from the browser.
 @app.route("/visualisation/")
 @app.route("/visualisation/<path:filename>")
 def visualisation(filename="index.html"):
-    # send_from_directory refuses paths like "../.env" that try to leave the folder
+    # send_from_directory refuses paths like "../.env" that try to climb out of the folder
     return send_from_directory(os.path.join(ROOT, "visualisation"), filename)
 
 
-# p5 loads the network from here. We don't send the raw file: we add each player's top_genre,
-# worked out with the newest tag_rules.py. So edit tag_rules.py, refresh the page, and the colours change.
+# ======================================================================
+# 3) DATA - answers for p5
+# ======================================================================
+# Each route checks the input and hands the real work to fetch.py. Wrong input gets status 400
+# ("bad request") with an error text, which p5 shows to the user instead of failing silently.
+
+# The network with every player's colour genre, worked out with the newest tag_rules.py.
+# So: edit tag_rules.py, refresh the page, and the colours change, without restarting anything.
 @app.route("/network.json")
 def network_file():
-    response = jsonify(fetch.network_with_genres())   # jsonify turns the Python dictionary into JSON for the browser
-    response.headers["Cache-Control"] = "no-store"   # always send the newest version
+    response = jsonify(fetch.network_with_genres())
+    # Without this the browser may reuse an old copy, and a scan would never seem to grow the network
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 
-# p5 calls this with /scan?steamid=7656...
-# It scans the player and their friends, and answers when the scan is done.
+# /scan?steamid=7656... adds the player and their friends, and answers when the scan is done.
 @app.route("/scan")
 def scan():
-    # request.args = the part of the URL after "?". "" is used if steamid is missing.
     steam_id = request.args.get("steamid", "").strip()
 
-    # Scanning asks Steam for friend lists and games, and Steam needs an API key. Without one we say so,
-    # instead of crashing. (The network and the matchmaker still work: they use the saved files.)
+    # Scanning is the only thing that needs Steam. Say what's missing instead of crashing,
+    # because the network and the matchmaker still work without a key.
     if not fetch.STEAM_API_KEY:
         return jsonify(error="Scanning needs a Steam API key: put one in .env (see .env.example)"), 400
 
-    # A numeric Steam ID is always 17 digits. Check it, so we don't send nonsense to Steam.
+    # A Steam ID is always 17 digits. Checking it here means we never waste API calls on a typo.
     if not re.fullmatch(r"\d{17}", steam_id):
-        return jsonify(error="A Steam ID must be 17 digits"), 400   # 400 = "bad request": the input was wrong
+        return jsonify(error="A Steam ID must be 17 digits"), 400
 
     network = fetch.scan(steam_id)
-    # Send back a short summary; p5 shows it next to the Scan button
     return jsonify(players=len(network["nodes"]), friendships=len(network["edges"]),
                    tags_waiting=fetch.tags_waiting())
 
 
-# The matchmaker in p5 calls this with /match?player1=orb&player2=someone
-# It answers with the two players' match score (0-100) and the genres they share most.
-# Without player2 (/match?player1=orb) it finds player1's dream duo: the best match in the network.
+# /match?player1=orb&player2=someone gives the pair's match score (0-100) and the genres they share most.
+# Without player2 it first finds player1's dream duo, then scores that pair like any other match,
+# so p5 gets the same kind of answer either way.
 @app.route("/match")
 def match():
     name1 = request.args.get("player1", "")
     name2 = request.args.get("player2", "")
     if name2 == "":
-        # No partner typed: find the best match first, then score the pair like any other match
         name2 = fetch.find_dream_duo(name1)
         if name2 is None:
             return jsonify(error=f"Nobody called '{name1}' in the network"), 400
@@ -88,14 +107,15 @@ def match():
     return jsonify(result)
 
 
-# Only runs when server.py is started directly (.venv/bin/python server.py)
+# ======================================================================
+# 4) START
+# ======================================================================
+# Only runs when server.py is started directly, not when another file imports it.
 if __name__ == "__main__":
-    # Fetch game tags in the background, so scans don't wait 1 second per new game
+    # Fetch game tags in the background, so a scan doesn't wait 1 second per new game
     fetch.start_tag_worker()
-    # Open the sketch in a new browser tab. We wait 1 second first (Timer), so the server
-    # below has started and can answer when the browser asks for the page.
+    # Wait 1 second before opening the browser, so the server below is already answering
     threading.Timer(1, lambda: webbrowser.open_new_tab(URL)).start()
     print("The sketch is at", URL, "- close this window (or press Ctrl+C) to stop the server")
-    # threaded=True: the server can send network.json to p5 WHILE a scan is running,
-    # so the sketch can show the network growing.
+    # threaded=True: p5 can load network.json WHILE a scan is running, so you see the network grow
     app.run(port=PORT, threaded=True)
