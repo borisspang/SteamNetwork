@@ -105,3 +105,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt     # Windows: .venv\Scripts\python ...
 .venv/bin/python server.py                               # Windows: .venv\Scripts\python server.py
 ```
+
+## Use of AI
+
+AI (Claude Code) has been used to support the development of code throughout the project. All decisions have always been made independently by us: what to build, how genres and match scores are worked out, which tag rules to use, and which suggestions to keep or reject.

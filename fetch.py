@@ -3,6 +3,10 @@
 # The browser can't talk to Steam itself (it would expose our API key, and Steam blocks web pages),
 # so all data work happens here and server.py passes the results on to p5.
 #
+# Use of AI: AI (Claude Code) has been used to support the development of code throughout the
+# project. All decisions, such as what to build, how genres and match scores are worked out, and
+# which suggestions to keep, have always been made independently by us.
+#
 # The file is split into sections that each do one job. A section only calls the sections above it,
 # so you can read the file from the top and always know the pieces that are being used:
 #
