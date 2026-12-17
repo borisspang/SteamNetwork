@@ -42,7 +42,10 @@ merged_tags = {
     # Sub-genres that gave a few players a rare colour of their own, while they are really:
     "Battle Royale": "Shooter",   # PUBG, Apex etc. are shooters
     "Zombies": "Survival",        # the zombie games here are almost all survival games (Infestation, L4D2)
-    "Psychological Horror": "Horror"   # a kind of horror; on its own it gave one player a colourless genre
+    "Psychological Horror": "Horror",   # a kind of horror; on its own it gave one player a colourless genre
+    # Each sport has its own tag, but a sports fan is a sports fan. Kept apart, they would split a
+    # player's sports hours into small genres. (Rocket League is tagged "Football (American)".)
+    "Football (American)": "Sports", "Football (Soccer)": "Sports"
 }
 
 
@@ -68,10 +71,12 @@ excluded_tags = {
     "Singleplayer", "Multiplayer", "Co-op",                           # game mode (Online/Local Co-Op merge into Co-op)
     "Team-Based", "Massively Multiplayer",
     "Action", "MMO", "Software", "Utilities", "Indie", "Pixel Graphics",
-    "Open World", "Competitive", "Football (Soccer)",
+    "Open World", "Competitive",
     "Funny", "Difficult", "Physics", "Gore", "Realistic", "Casual",   # mood / difficulty
     # Features, not genres. They only reached players' top genres once merged genres stopped adding
     # their synonyms' votes: then FIFA/Fall Guys made a player "Family Friendly", The Sims "Character Customization".
     "Family Friendly", "Character Customization",
+    # Pace and screen setup, not genres. Rocket League's votes put them in a player's top genres.
+    "Fast-Paced", "Split Screen",
     "Local Multiplayer", "Story Rich", "PvP", "PvE", "e-sports"
 }
